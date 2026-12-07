@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Малювайко</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Малювайко — творча майстерня для дітей від 3 років, підлітків і дорослих: перетвори будь-яку картинку на розмальовку, з'єднай крапки, розфарбуй за номерами, збери пазл або знайди відмінності.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@400;700&family=Nunito:wght@500;700;800;900&family=Rubik:wght@500;700;800&family=Unbounded:wght@500;700&family=Manrope:wght@500;700;800&family=Lora:ital,wght@0,500;0,600;0,700;1,600;1,700&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-accent="sun">
+<script>try{var a=JSON.parse(localStorage.getItem("mv-age")||"\"kids\"");document.body.dataset.age=["small","kids","teen","adult"].indexOf(a)>-1?a:"kids"}catch(e){document.body.dataset.age="kids"}</script>
+<header class="topbar">
+  <div class="wrap">
+    <a class="logo" href="#home" aria-label="Малювайко — на головну">
+      <svg class="logo-mark" viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(35 20 20)"><rect x="13" y="2" width="14" height="26" rx="4" fill="#FFC93C" stroke="#2E2546" stroke-width="2.6"/><rect x="13" y="2" width="14" height="7" rx="3.5" fill="#FF8FAB" stroke="#2E2546" stroke-width="2.6"/><path d="M13 27 L20 38 L27 27 Z" fill="#FFE0B5" stroke="#2E2546" stroke-width="2.6" stroke-linejoin="round"/><path d="M18 34.5 L20 38 L22 34.5 Z" fill="#FF4F8B"/></g></svg>
+      <span class="logo-word">Малювайко</span>
+    </a>
+    <div class="age-switch" role="group" aria-label="Вік">
+      <span class="age-label">Вік</span>
+      <button type="button" data-age-set="small">3–5</button>
+      <button type="button" data-age-set="kids">6–12</button>
+      <button type="button" data-age-set="teen">13–17</button>
+      <button type="button" data-age-set="adult">18+</button>
+    </div>
+  </div>
+  <div class="wrap navrow">
+    <nav class="nav" aria-label="Розділи">
+      <a href="#rozmalovka" data-c="berry">Розмальовка</a>
+      <a href="#krapky" data-c="sky">Крапки</a>
+      <a href="#za-nomeramy" data-c="mint">За номерами</a>
+      <a href="#pazl" data-c="tangerine">Пазл</a>
+      <a href="#vidminnosti" data-c="grape">Відмінності</a>
+      <a href="#kolektsiya" data-c="sun">Колекція <span class="count" data-sticker-count hidden></span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p><b>Малювайко</b> — безкоштовна творча майстерня для дітей і дорослих. Картинки обробляються прямо у браузері й нікуди не надсилаються.</p>
+    <p class="credit">Розробник: Горбачевський Олексій Леонідович · 2026</p>
+  </div>
+</footer>
+
+<div id="print-area"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="assets/js/samples.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/coloring.js"></script>
+<script src="assets/js/dots.js"></script>
+<script src="assets/js/numbers.js"></script>
+<script src="assets/js/puzzle.js"></script>
+<script src="assets/js/diff.js"></script>
+<script src="assets/js/rewards.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
