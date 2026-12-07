@@ -34,28 +34,61 @@
     return closed ? orient(pts) : pts;
   }
 
-  /* фото → маска головного предмета */
-  function silhouette(cv, sens) {
-    const w = cv.width, hh = cv.height, d = MV.ctx(cv).getImageData(0, 0, w, hh).data;
-    const R = [], G = [], B = [];
-    const add = (i) => { R.push(d[i]); G.push(d[i + 1]); B.push(d[i + 2]); };
-    for (let x = 0; x < w; x += 2) { add(x * 4); add(((hh - 1) * w + x) * 4); }
-    for (let y = 0; y < hh; y += 2) { add(y * w * 4); add((y * w + w - 1) * 4); }
-    const med = (a) => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
-    const br = med(R), bgc = med(G), bb = med(B), thr = 100 - sens * 8;
-    let m = new Uint8Array(w * hh);
-    for (let i = 0, j = 0; i < m.length; i++, j += 4) {
-      const dr = d[j] - br, dg = d[j + 1] - bgc, db = d[j + 2] - bb;
-      m[i] = dr * dr + dg * dg + db * db > thr * thr ? 1 : 0;
+  /* фото → маски предметів: фон «заливається» від країв кадру з допуском (працює і з нерівним фоном),
+     дірки в предметі закриваються, дрібниці відкидаються. Повертає маски від найбільшої. */
+  function silhouettes(cv, sens) {
+    const w = cv.width, hh = cv.height, n = w * hh, d = MV.ctx(cv).getImageData(0, 0, w, hh).data;
+    let R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) { R[i] = d[j]; G[i] = d[j + 1]; B[i] = d[j + 2]; }
+    R = MV.boxBlur(R, w, hh, 2); G = MV.boxBlur(G, w, hh, 2); B = MV.boxBlur(B, w, hh, 2);
+    const L = new Float32Array(n), A = new Float32Array(n), Bb = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const c = MV.rgb2lab(R[i], G[i], B[i]); L[i] = c[0]; A[i] = c[1]; Bb[i] = c[2]; }
+    const step = 1.6 + sens * 0.55;          // крок між сусідніми пікселями фону (плавний градієнт — так, різкий край — ні)
+    const far = 10 + sens * 4.2;             // наскільки фон може відрізнятися від кольорів краю кадру
+    const seeds = [];
+    for (let x = 0; x < w; x += 3) seeds.push(x, n - w + x);
+    for (let y = 0; y < hh; y += 3) seeds.push(y * w, y * w + w - 1);
+    // кольори краю; рідкісні (предмет, що торкається краю кадру) не вважаємо фоном
+    const refMap = new Map(), keyOf = (i) => `${Math.round(L[i] / 6)},${Math.round(A[i] / 6)},${Math.round(Bb[i] / 6)}`;
+    for (const i of seeds) { const k = keyOf(i), e = refMap.get(k); if (e) e.n++; else refMap.set(k, { n: 1, c: [L[i], A[i], Bb[i]] }); }
+    const minN = Math.max(2, seeds.length * 0.015);
+    const ref = [...refMap.values()].filter((e) => e.n >= minN).map((e) => e.c);
+    const near = (i) => { for (const c of ref) if ((L[i] - c[0]) ** 2 + (A[i] - c[1]) ** 2 + (Bb[i] - c[2]) ** 2 < far * far) return true; return false; };
+    const bg = new Uint8Array(n), st = [];
+    for (const i of seeds) if (!bg[i] && near(i)) { bg[i] = 1; st.push(i); }
+    while (st.length) {
+      const i = st.pop(), x = i % w;
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+        if (j < 0 || j >= n || bg[j]) continue;
+        const dd = (L[i] - L[j]) ** 2 + (A[i] - A[j]) ** 2 + (Bb[i] - Bb[j]) ** 2;
+        if (dd < step * step && near(j)) { bg[j] = 1; st.push(j); }
+      }
     }
-    for (let k = 0; k < 3; k++) m = MV.dilate(m, w, hh);
+    let m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) m[i] = bg[i] ? 0 : 1;
+    for (let k = 0; k < 2; k++) m = MV.erode(m, w, hh);   // відкриття: відрізаємо тонкі «містки»
+    for (let k = 0; k < 2; k++) m = MV.dilate(m, w, hh);
+    for (let k = 0; k < 3; k++) m = MV.dilate(m, w, hh);  // закриття: зшиваємо розриви
     for (let k = 0; k < 3; k++) m = MV.erode(m, w, hh);
+    // закриваємо дірки: усе, що не з'єднане з краєм кадру, — частина предмета
+    const out = new Uint8Array(n);
+    for (let i = 0; i < n; i++) out[i] = m[i] ? 0 : 1;
+    const { lab: hl, sizes: hs } = MV.label(out, w, hh), edge = new Set();
+    for (let x = 0; x < w; x++) { edge.add(hl[x]); edge.add(hl[n - w + x]); }
+    for (let y = 0; y < hh; y++) { edge.add(hl[y * w]); edge.add(hl[y * w + w - 1]); }
+    for (let i = 0; i < n; i++) if (!m[i] && !edge.has(hl[i])) m[i] = 1;
+    void hs;
     const { lab, sizes } = MV.label(m, w, hh);
-    let big = 0;
-    for (let i = 1; i < sizes.length; i++) if (sizes[i] > sizes[big]) big = i;
-    if (!big || sizes[big] < w * hh * 0.01) return null;
-    for (let i = 0; i < m.length; i++) m[i] = lab[i] === big ? 1 : 0;
-    return m;
+    const ids = [];
+    for (let i = 1; i < sizes.length; i++) if (sizes[i] >= n * 0.01) ids.push(i);
+    ids.sort((a, b) => sizes[b] - sizes[a]);
+    // предмет, що займає майже весь кадр, означає «фон не знайдено»
+    if (!ids.length || sizes[ids[0]] > n * 0.92) return [];
+    return ids.slice(0, 4).filter((id) => sizes[id] >= sizes[ids[0]] * 0.12).map((id) => {
+      const one = new Uint8Array(n);
+      for (let i = 0; i < n; i++) if (lab[i] === id) one[i] = 1;
+      return one;
+    });
   }
   /* обхід зовнішнього контуру (Moore neighbour tracing) */
   function trace(m, w, hh) {
@@ -294,14 +327,19 @@
         const cv = MV.fit(S.src.image, 600);
         S.W = cv.width; S.H = cv.height;
         S.reveal = cv.toDataURL('image/jpeg', 0.9);
-        const m = silhouette(cv, S.sens);
-        const raw = m ? trace(m, cv.width, cv.height) : [];
-        if (raw.length < 40) {
+        const masks = silhouettes(cv, S.sens).slice(0, firstOnly ? 1 : MV.lv() >= 3 ? 4 : 2);
+        const contours = [];
+        for (const m of masks) {
+          const raw = trace(m, cv.width, cv.height);
+          if (raw.length < 40) continue;
+          contours.push({ poly: orient(smooth(raw, Math.max(3, Math.round(raw.length / 260)))), open: false });
+        }
+        if (!contours.length) {
           S.contours = null; S.pts = []; svg.innerHTML = '';
-          status.textContent = 'Не бачу предмета. Зміни чутливість або візьми іншу картинку.';
+          status.textContent = 'Не бачу предмета. Зміни чутливість або візьми картинку, де предмет на простому фоні.';
           return;
         }
-        S.contours = [{ poly: orient(smooth(raw, 4)), open: false }];
+        S.contours = contours;
         regen();
       }
       function regen() {

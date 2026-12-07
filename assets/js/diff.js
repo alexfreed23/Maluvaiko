@@ -61,7 +61,7 @@
       }
       if (chosen.length >= N) break;
     }
-    const diffs = [], shapes = [];
+    const diffs = [], shapes = [], used = new Uint8Array(SIZE * SIZE);
     const kinds = ['star', 'heart', 'flower', 'dot'];
     chosen.forEach((c, k) => {
       let done = false;
@@ -72,36 +72,71 @@
         diffs.push({ x: c.x, y: c.y, r: R });
       }
     });
+    /* перефарбувати цілу «пляму» одного кольору біля точки: охайно, без рваних країв і тонких клаптів */
     function recolor(c) {
-      // шукаємо «пляму» одного кольору поруч із точкою
-      for (let t = 0; t < 12; t++) {
-        const sx = c.x + (((Math.random() - 0.5) * R) | 0), sy = c.y + (((Math.random() - 0.5) * R) | 0);
-        const j0 = (sy * SIZE + sx) * 4, seed = [d[j0], d[j0 + 1], d[j0 + 2]];
-        const [, , sl] = rgb2hsl(...seed);
-        if (sl < 0.16 || sl > 0.96) continue;
-        let clipped = 0;
-        const lim = R * 2.4, seen = new Uint8Array(SIZE * SIZE), st = [sy * SIZE + sx], px = [];
-        seen[st[0]] = 1;
+      const N = SIZE * SIZE, labAt = (i) => MV.rgb2lab(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+      for (let t = 0; t < 14; t++) {
+        const sx = Math.max(1, Math.min(SIZE - 2, c.x + (((Math.random() - 0.5) * R) | 0)));
+        const sy = Math.max(1, Math.min(SIZE - 2, c.y + (((Math.random() - 0.5) * R) | 0)));
+        const s0 = sy * SIZE + sx, j0 = s0 * 4;
+        const [, ss, sl] = rgb2hsl(d[j0], d[j0 + 1], d[j0 + 2]);
+        if (sl < 0.16 || sl > 0.95) continue;
+        if (used[s0]) continue;
+        const seed = labAt(s0), tol = 13;
+        const lim = R * 2.4, seen = new Uint8Array(N), st = [s0], px = [];
+        let clipped = 0, x0 = sx, x1 = sx, y0 = sy, y1 = sy;
+        seen[s0] = 1;
         while (st.length) {
-          const i = st.pop(), x = i % SIZE, y = (i - x) / SIZE;
-          const j = i * 4;
-          if (Math.abs(d[j] - seed[0]) + Math.abs(d[j + 1] - seed[1]) + Math.abs(d[j + 2] - seed[2]) > 60) continue;
-          if (Math.hypot(x - sx, y - sy) > lim) { clipped++; continue; }
+          const i = st.pop(), x = i % SIZE, y = (i - x) / SIZE, L = labAt(i);
+          if ((L[0] - seed[0]) ** 2 + (L[1] - seed[1]) ** 2 + (L[2] - seed[2]) ** 2 > tol * tol) continue;
+          if (Math.hypot(x - sx, y - sy) > lim || used[i]) { clipped++; continue; }
           px.push(i);
-          for (const nb of [i - 1, i + 1, i - SIZE, i + SIZE]) if (nb >= 0 && nb < SIZE * SIZE && !seen[nb]) { seen[nb] = 1; st.push(nb); }
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          for (const nb of [x > 0 ? i - 1 : -1, x < SIZE - 1 ? i + 1 : -1, i - SIZE, i + SIZE]) if (nb >= 0 && nb < N && !seen[nb]) { seen[nb] = 1; st.push(nb); }
         }
-        if (px.length < (subtle ? 60 : 120) || clipped > px.length * 0.02) continue;
-        const [sh, ss] = rgb2hsl(...seed);
-        const newH = ss < 0.18 ? Math.random() : (sh + (subtle ? 0.1 + Math.random() * 0.12 : 0.3 + Math.random() * 0.4)) % 1;
+        if (px.length < (subtle ? 70 : 140) || clipped > 3) continue; // пляма має бути замкнена, а не шматок великого фону
+        if (x0 <= 2 || y0 <= 2 || x1 >= SIZE - 3 || y1 >= SIZE - 3) continue; // і не торкатися краю кадру
+        // форма: не беремо тонкі смужки й «павутину» (заливки, що виглядають клаптями)
         let mx = 0, my = 0;
-        for (const i of px) {
-          const j = i * 4, [, s, l] = rgb2hsl(d[j], d[j + 1], d[j + 2]);
-          const rgb = hsl2rgb(newH, ss < 0.18 ? 0.7 : Math.max(0.55, s), Math.min(0.72, Math.max(0.38, l)));
-          d[j] = rgb[0]; d[j + 1] = rgb[1]; d[j + 2] = rgb[2];
-          mx += i % SIZE; my += (i / SIZE) | 0;
-        }
+        for (const i of px) { mx += i % SIZE; my += (i / SIZE) | 0; }
         mx /= px.length; my /= px.length;
         let far = 0; for (const i of px) far = Math.max(far, Math.hypot((i % SIZE) - mx, ((i / SIZE) | 0) - my));
+        const fill = px.length / (Math.PI * far * far);
+        const thin = Math.min(x1 - x0, y1 - y0);
+        if (fill < 0.22 || thin < 7) continue;
+        // маска в межах рамки: закриваємо дрібні дірки (зерно, відблиски), але не темні лінії-контури
+        const bw = x1 - x0 + 3, bh = y1 - y0 + 3, M = new Uint8Array(bw * bh);
+        for (const i of px) M[((((i / SIZE) | 0) - y0 + 1) * bw) + (i % SIZE) - x0 + 1] = 1;
+        const out = new Uint8Array(bw * bh), q = [0]; out[0] = 1;
+        while (q.length) {
+          const k = q.pop(), x = k % bw;
+          for (const nb of [x > 0 ? k - 1 : -1, x < bw - 1 ? k + 1 : -1, k - bw, k + bw]) if (nb >= 0 && nb < bw * bh && !out[nb] && !M[nb]) { out[nb] = 1; q.push(nb); }
+        }
+        const region = [], edge = [];
+        for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+          const k = yy * bw + xx, gx = xx + x0 - 1, gy = yy + y0 - 1;
+          if (gx < 0 || gy < 0 || gx >= SIZE || gy >= SIZE) continue;
+          const i = gy * SIZE + gx;
+          if (M[k]) region.push(i);
+          else if (!out[k]) { const [, , l] = rgb2hsl(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); if (l > 0.2) region.push(i); }
+        }
+        // згладжений край: сусідні пікселі (згладжування ліній) фарбуємо наполовину
+        const inR = new Set(region);
+        for (const i of region) for (const nb of [i - 1, i + 1, i - SIZE, i + SIZE]) if (nb >= 0 && nb < N && !inR.has(nb) && !used[nb]) {
+          const L = labAt(nb);
+          if ((L[0] - seed[0]) ** 2 + (L[1] - seed[1]) ** 2 + (L[2] - seed[2]) ** 2 < (tol * 2.6) ** 2) { inR.add(nb); edge.push(nb); }
+        }
+        const [sh] = rgb2hsl(d[j0], d[j0 + 1], d[j0 + 2]);
+        const grey = ss < 0.18;
+        const newH = grey ? Math.random() : (sh + (subtle ? 0.1 + Math.random() * 0.12 : 0.3 + Math.random() * 0.4)) % 1;
+        const paint = (i, a) => {
+          const j = i * 4, [, s, l] = rgb2hsl(d[j], d[j + 1], d[j + 2]);
+          const rgb = hsl2rgb(newH, grey ? 0.7 : Math.max(0.55, s), Math.min(0.72, Math.max(0.38, l)));
+          d[j] = d[j] * (1 - a) + rgb[0] * a; d[j + 1] = d[j + 1] * (1 - a) + rgb[1] * a; d[j + 2] = d[j + 2] * (1 - a) + rgb[2] * a;
+          used[i] = 1;
+        };
+        region.forEach((i) => paint(i, 1));
+        edge.forEach((i) => paint(i, 0.5));
         diffs.push({ x: mx, y: my, r: Math.max(20, Math.min(far + 6, R * 2.4)) });
         return true;
       }
@@ -134,9 +169,9 @@
         MV.group('Готово?',
           h('div', { class: 'actions' },
             MV.btn('Підказка', { icon: 'bulb', onclick: hint }),
-            MV.btn('Нові відмінності', { icon: 'shuffle', onclick: generate }),
             MV.btn('Показати всі', { icon: 'eye', onclick: () => { S.cheated = true; S.diffs.forEach((_, i) => mark(i, true)); update(); } }),
-            MV.btn('Друк', { icon: 'print', cls: 'primary', onclick: printPair }))));
+            MV.btn('Нові відмінності', { icon: 'shuffle', cls: 'wide', onclick: generate }),
+            MV.btn('Друк', { icon: 'print', cls: 'primary wide', onclick: printPair }))));
 
       root.append(h('div', { class: 'wrap' },
         MV.pageHead(this), picker.el,

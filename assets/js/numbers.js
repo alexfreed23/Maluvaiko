@@ -24,37 +24,69 @@
     return out;
   }
   const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  /* групування кольорів у Lab: схожі для ока відтінки — один номер, різні — різні номери */
   function kmeans(px, K) {
-    const mean = [0, 1, 2].map((k) => px.reduce((s, p) => s + p[k], 0) / px.length);
+    const lab = px.map((p) => MV.rgb2lab(p[0], p[1], p[2]));
+    const mean = [0, 1, 2].map((k) => lab.reduce((s, p) => s + p[k], 0) / lab.length);
     let first = 0;
-    px.forEach((p, i) => { if (d2(p, mean) < d2(px[first], mean)) first = i; });
-    const C = [px[first].slice()];
+    lab.forEach((p, i) => { if (d2(p, mean) < d2(lab[first], mean)) first = i; });
+    const C = [lab[first].slice()];
     while (C.length < K) {
       let bi = 0, bd = -1;
-      px.forEach((p, i) => { const m = Math.min(...C.map((c) => d2(p, c))); if (m > bd) { bd = m; bi = i; } });
-      if (bd < 200) break;
-      C.push(px[bi].slice());
+      lab.forEach((p, i) => { let m = Infinity; for (const c of C) m = Math.min(m, d2(p, c)); if (m > bd) { bd = m; bi = i; } });
+      if (bd < 36) break; // далі лише майже однакові кольори
+      C.push(lab[bi].slice());
     }
-    let lab = new Array(px.length).fill(0);
+    let labs = new Array(px.length).fill(0);
     for (let it = 0; it < 14; it++) {
-      lab = px.map((p) => { let bi = 0, bd = Infinity; C.forEach((c, k) => { const dd = d2(p, c); if (dd < bd) { bd = dd; bi = k; } }); return bi; });
+      labs = lab.map((p) => { let bi = 0, bd = Infinity; C.forEach((c, k) => { const dd = d2(p, c); if (dd < bd) { bd = dd; bi = k; } }); return bi; });
       const acc = C.map(() => [0, 0, 0, 0]);
-      px.forEach((p, i) => { const a = acc[lab[i]]; a[0]++; a[1] += p[0]; a[2] += p[1]; a[3] += p[2]; });
+      lab.forEach((p, i) => { const a = acc[labs[i]]; a[0]++; a[1] += p[0]; a[2] += p[1]; a[3] += p[2]; });
       acc.forEach((a, k) => { if (a[0]) C[k] = [a[1] / a[0], a[2] / a[0], a[3] / a[0]]; });
     }
-    const used = C.map((_, k) => lab.includes(k));
-    const keep = C.map((c, k) => ({ c, k })).filter((o) => used[o.k]);
+    // колір номера — середній RGB його клітинок (без зсуву через перетворення)
+    const rgb = C.map(() => [0, 0, 0, 0]);
+    px.forEach((p, i) => { const a = rgb[labs[i]]; a[0]++; a[1] += p[0]; a[2] += p[1]; a[3] += p[2]; });
+    return { rgb: rgb.map((a) => (a[0] ? [a[1] / a[0], a[2] / a[0], a[3] / a[0]] : [255, 255, 255])), labels: labs };
+  }
+  /* одиночні клітинки, оточені іншим кольором, — «шум» складних картинок; вирівнюємо за сусідами */
+  function despeckle(labels, cols, rows, passes) {
+    let L = labels.slice();
+    for (let p = 0; p < passes; p++) {
+      const o = L.slice();
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const i = r * cols + c, v = L[i], nb = [];
+        if (c > 0) nb.push(L[i - 1]); if (c < cols - 1) nb.push(L[i + 1]);
+        if (r > 0) nb.push(L[i - cols]); if (r < rows - 1) nb.push(L[i + cols]);
+        if (nb.includes(v)) continue;
+        const cnt = {};
+        let bk = v, bc = 0;
+        for (const x of nb) { cnt[x] = (cnt[x] || 0) + 1; if (cnt[x] > bc) { bc = cnt[x]; bk = x; } }
+        if (bc >= Math.min(3, nb.length)) o[i] = bk;
+      }
+      L = o;
+    }
+    return L;
+  }
+  /* палітра від світлого до темного, лише використані кольори */
+  function finish(rgb, labels) {
+    const used = rgb.map((_, k) => labels.includes(k));
+    const keep = rgb.map((c, k) => ({ c, k })).filter((o) => used[o.k]);
     const lum = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
     keep.sort((a, b) => lum(b.c) - lum(a.c));
     const remap = {}; keep.forEach((o, i) => (remap[o.k] = i));
-    return { palette: keep.map((o) => MV.rgbHex(o.c)), labels: lab.map((l) => remap[l]) };
+    return { palette: keep.map((o) => MV.rgbHex(o.c)), labels: labels.map((l) => remap[l]) };
+  }
+  function quantize(cv, cols, rows, K, passes) {
+    const { rgb, labels } = kmeans(cellColors(cv, cols, rows), K);
+    return finish(rgb, passes ? despeckle(labels, cols, rows, passes) : labels);
   }
   const textOn = (hex) => { const [r, g, b] = MV.hexRGB(hex); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#2E2546' : '#FFFFFF'; };
 
   /* мініатюра для головної */
   MV.numbersPreview = async function (sample) {
     const cv = await MV.sampleCanvas(sample, 'color', 240), cols = 12;
-    const { palette, labels } = kmeans(cellColors(cv, cols, cols), 6);
+    const { palette, labels } = quantize(cv, cols, cols, 6, 0);
     const out = MV.canvas(480, 480), x = out.getContext('2d'), s = 40;
     x.fillStyle = '#fff'; x.fillRect(0, 0, 480, 480);
     x.font = '800 18px Nunito, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -74,7 +106,7 @@
     lead: 'Малюнок ділиться на клітинки з цифрами. Обери колір із потрібним номером і зафарбуй усі такі клітинки — і з’явиться картинка.',
     mount(root) {
       const C = MV.cfg();
-      const S = { cv: null, cols: C.cols[2], K: C.k[2], palette: [], ans: [], user: [], rows: 0, sel: 0, painting: false, done: false, cheated: false };
+      const S = { cv: null, cols: C.cols[2], K: C.k[2], palette: [], ans: [], smooth: true, user: [], rows: 0, sel: 0, painting: false, done: false, cheated: false };
       const svg = MV.s('svg', { class: 'num-svg', role: 'img', 'aria-label': 'Сітка для розфарбовування за номерами' });
       const legend = h('div', { class: 'legend', role: 'radiogroup', 'aria-label': 'Кольори з номерами' });
       const bar = h('i'), progText = h('span', { class: 'tabnum' }, '');
@@ -86,7 +118,8 @@
 
       const tools = h('aside', { class: 'tools' },
         MV.group('Палітра', legend, h('p', { class: 'muted small' }, 'Обери колір і веди пальцем по клітинках з таким самим номером.')),
-        MV.group('Складність', colsField, kField),
+        MV.group('Складність', colsField, kField,
+          MV.toggle({ id: 'num-smooth', label: 'Прибрати поодинокі клітинки', checked: true, onchange: (v) => { S.smooth = v; build(); } })),
         MV.group('Готово?',
           h('div', { class: 'actions' },
             MV.btn('Друк аркуша', { icon: 'print', cls: 'primary wide', onclick: printSheet }),
@@ -111,7 +144,7 @@
         if (!S.cv) return;
         const cols = S.cols, rows = Math.max(4, Math.round((cols * S.cv.height) / S.cv.width));
         S.rows = rows;
-        const res = kmeans(cellColors(S.cv, cols, rows), S.K);
+        const res = quantize(S.cv, cols, rows, S.K, S.smooth ? (MV.lv() <= 2 ? 2 : 1) : 0);
         S.palette = res.palette; S.ans = res.labels; S.user = S.ans.map(() => -1); S.done = false; S.cheated = false;
         if (S.sel >= S.palette.length) S.sel = 0;
         svg.innerHTML = '';

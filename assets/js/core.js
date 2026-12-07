@@ -17,13 +17,13 @@
   /* [мін, макс, за замовчуванням] */
   MV.CFG = {
     small: { line: 6, dots: [6, 24, 10], cols: [6, 14, 9], k: [2, 5, 4], puzzle: [2, 3], diff: [2, 4, 3], diffR: 34, subtle: false,
-      col: { detail: 3, thick: 3, brush: 30 }, palette: 12, initial: { rozmalovka: 'cat', krapky: 'house', 'za-nomeramy': 'fish', pazl: 'fish', vidminnosti: 'house' } },
+      col: { detail: 3, thick: 3, brush: 30 }, palette: 12, winter: { rozmalovka: 'snowman', krapky: 'tree', 'za-nomeramy': 'gift', pazl: 'bauble', vidminnosti: 'mitten' }, initial: { rozmalovka: 'cat', krapky: 'house', 'za-nomeramy': 'fish', pazl: 'fish', vidminnosti: 'house' } },
     kids: { line: 4.5, dots: [15, 90, 40], cols: [10, 30, 18], k: [3, 8, 6], puzzle: [3, 4, 5], diff: [3, 7, 5], diffR: 26, subtle: false,
-      col: { detail: 5, thick: 2, brush: 18 }, palette: 20, initial: { rozmalovka: 'owl', krapky: 'dino', 'za-nomeramy': 'house', pazl: 'castle', vidminnosti: 'butterfly' } },
+      col: { detail: 5, thick: 2, brush: 18 }, palette: 20, winter: { rozmalovka: 'deer', krapky: 'bell', 'za-nomeramy': 'gingerbread', pazl: 'winterhouse', vidminnosti: 'nicholas' }, initial: { rozmalovka: 'owl', krapky: 'dino', 'za-nomeramy': 'house', pazl: 'castle', vidminnosti: 'butterfly' } },
     teen: { line: 2.8, dots: [40, 200, 110], cols: [18, 48, 32], k: [5, 12, 9], puzzle: [4, 5, 6], diff: [5, 10, 7], diffR: 22, subtle: true,
-      col: { detail: 6, thick: 1, brush: 12 }, palette: 28, initial: { rozmalovka: 'mandala', krapky: 'castle', 'za-nomeramy': 'butterfly', pazl: 'owl', vidminnosti: 'castle' } },
+      col: { detail: 6, thick: 1, brush: 12 }, palette: 28, winter: { rozmalovka: 'snowflake', krapky: 'deer', 'za-nomeramy': 'bauble', pazl: 'winterhouse', vidminnosti: 'wreath' }, initial: { rozmalovka: 'mandala', krapky: 'castle', 'za-nomeramy': 'butterfly', pazl: 'owl', vidminnosti: 'castle' } },
     adult: { line: 2.2, dots: [60, 300, 170], cols: [24, 64, 44], k: [6, 16, 12], puzzle: [5, 6, 7, 8], diff: [6, 12, 9], diffR: 18, subtle: true,
-      col: { detail: 7, thick: 1, brush: 8 }, palette: 28, initial: { rozmalovka: 'pattern', krapky: 'owl', 'za-nomeramy': 'mandala', pazl: 'mandala', vidminnosti: 'owl' } }
+      col: { detail: 7, thick: 1, brush: 8 }, palette: 28, winter: { rozmalovka: 'decorball', krapky: 'snowflake', 'za-nomeramy': 'wreath', pazl: 'winterhouse', vidminnosti: 'decorball' }, initial: { rozmalovka: 'pattern', krapky: 'owl', 'za-nomeramy': 'mandala', pazl: 'mandala', vidminnosti: 'owl' } }
   };
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -186,6 +186,30 @@
     }
     return o;
   };
+  /* sRGB → CIE Lab (відстань у Lab близька до того, як різницю кольорів бачить око) */
+  const lin = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { const c = i / 255; lin[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+  const fl = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  MV.rgb2lab = (r, g, b) => {
+    const R = lin[r | 0], G = lin[g | 0], B = lin[b | 0];
+    const x = fl((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), y = fl(0.2126 * R + 0.7152 * G + 0.0722 * B), z = fl((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
+  /* швидке розмиття (box blur) одного каналу */
+  MV.boxBlur = (src, w, hh, r) => {
+    const tmp = new Float32Array(w * hh), out = new Float32Array(w * hh), d = 2 * r + 1;
+    for (let y = 0; y < hh; y++) {
+      const row = y * w; let acc = 0;
+      for (let x = -r; x <= r; x++) acc += src[row + Math.min(w - 1, Math.max(0, x))];
+      for (let x = 0; x < w; x++) { tmp[row + x] = acc / d; acc += src[row + Math.min(w - 1, x + r + 1)] - src[row + Math.max(0, x - r)]; }
+    }
+    for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let y = -r; y <= r; y++) acc += tmp[Math.min(hh - 1, Math.max(0, y)) * w + x];
+      for (let y = 0; y < hh; y++) { out[y * w + x] = acc / d; acc += tmp[Math.min(hh - 1, y + r + 1) * w + x] - tmp[Math.max(0, y - r) * w + x]; }
+    }
+    return out;
+  };
   MV.label = (m, w, h) => {
     const lab = new Int32Array(m.length), sizes = [0], st = [];
     let id = 0;
@@ -273,13 +297,66 @@
     })(t0);
   };
 
-  /* ---------- Завантажені фото: зберігаються в браузері, їх можна видалити ---------- */
-  MV.userImages = store.get('mv-photos', []).filter((u) => u && u.id && u.data);
-  const savePhotos = () => {
-    const ok = store.set('mv-photos', MV.userImages.map(({ id, name, data, thumb }) => ({ id, name, data, thumb })));
-    if (!ok) MV.toast('Фото не вмістилося в пам’ять браузера: воно буде доступне до перезавантаження сторінки.');
+  /* ---------- Завантажені фото: IndexedDB (сотні МБ), а не localStorage (~5 МБ). Їх можна видалити ---------- */
+  const MAX_PHOTOS = 12;
+  const idb = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      if (!window.indexedDB) { rej(new Error('no idb')); return; }
+      const r = indexedDB.open('malyuvayko', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    }));
+    const tx = (mode, fn) => open().then((db) => new Promise((res, rej) => {
+      const t = db.transaction('photos', mode), st = t.objectStore('photos'), out = fn(st);
+      t.oncomplete = () => res(out && out.result); t.onerror = t.onabort = () => rej(t.error);
+    }));
+    return { all: () => tx('readonly', (st) => st.getAll()), put: (v) => tx('readwrite', (st) => st.put(v)), del: (id) => tx('readwrite', (st) => st.delete(id)) };
+  })();
+  const plain = ({ id, name, blob, data, thumb, t }) => ({ id, name, blob, data, thumb, t });
+  const pickers = new Set();
+  MV.photosReady = (async () => {
+    try {
+      // перенесення фото, збережених старою версією сайту
+      const old = store.get('mv-photos', []).filter((u) => u && u.id && u.data);
+      for (let i = 0; i < old.length; i++) await idb.put({ ...old[i], t: Date.now() - i });
+      if (old.length) localStorage.removeItem('mv-photos');
+      const all = (await idb.all()) || [];
+      all.sort((a, b) => (b.t || 0) - (a.t || 0));
+      MV.userImages = all.filter((u) => u && u.id && (u.blob || u.data));
+      MV.photoDB = true;
+    } catch (e) {
+      MV.photoDB = false;
+      MV.userImages = store.get('mv-photos', []).filter((u) => u && u.id && u.data);
+    }
+    pickers.forEach((p) => p.refresh());
+  })();
+  async function savePhoto(u) {
+    if (MV.photoDB) {
+      try { await idb.put(plain(u)); return; } catch (e) { /* нижче — повідомлення */ }
+    } else if (store.set('mv-photos', MV.userImages.filter((x) => x.data).map(plain))) return;
+    MV.toast('Браузер не дав місця для фото: воно буде доступне до перезавантаження сторінки.');
+  }
+  async function deletePhoto(u) {
+    if (MV.photoDB) { try { await idb.del(u.id); } catch (e) { /* немає — то й добре */ } }
+    else store.set('mv-photos', MV.userImages.filter((x) => x.data).map(plain));
+  }
+  MV.photoImage = async (u) => u.image || (u.image = await MV.loadImage(u.data || (u.url || (u.url = URL.createObjectURL(u.blob)))));
+
+  /* ---------- Теми малюнків ---------- */
+  MV.TAGS = [
+    { id: 'zyma', name: 'Новий рік і Різдво' },
+    { id: 'zviri', name: 'Тварини' },
+    { id: 'vizerunky', name: 'Візерунки' },
+    { id: 'inshe', name: 'Казки й інше' }
+  ];
+  /* у грудні–січні зимові малюнки показуємо першими */
+  MV.winter = () => { const m = new Date().getMonth(); return m === 11 || m === 0; };
+  MV.orderedSamples = () => {
+    const l = MV.samplesForAge();
+    return MV.winter() ? l.filter((s) => (s.tags || []).includes('zyma')).concat(l.filter((s) => !(s.tags || []).includes('zyma'))) : l;
   };
-  MV.photoImage = async (u) => u.image || (u.image = await MV.loadImage(u.data));
 
   /* ---------- Вибір малюнка (спільний для всіх сторінок) ---------- */
   let pickerSeq = 0;
@@ -287,13 +364,15 @@
     const id = 'upl' + ++pickerSeq;
     const input = MV.h('input', { type: 'file', accept: 'image/*', id, class: 'sr-only' });
     const list = MV.h('div', { class: 'thumbs', role: 'list' });
+    const chips = MV.h('div', { class: 'chips', role: 'group', 'aria-label': 'Теми малюнків' });
+    let tag = '';
     const up = MV.h('label', { class: 'thumb upload', for: id },
       MV.h('span', { class: 'plus' }, MV.icon('plus')), MV.h('span', {}, 'Своє фото'));
     const el = MV.h('section', { class: 'picker panel' },
       MV.h('div', { class: 'picker-head' },
         MV.h('h2', { class: 'step' }, MV.h('span', { class: 'num' }, '1'), 'Обери малюнок'),
         MV.h('p', { class: 'muted' }, 'або завантаж своє фото чи малюнок. Можна просто перетягнути файл сюди.')),
-      list, input);
+      chips, list, input);
     let active = null;
     const thumb = (tid, src, name, fn, del) => MV.h('div', { class: 'thumb-wrap', role: 'listitem' },
       MV.h('button', { type: 'button', class: 'thumb', 'data-id': tid, onclick: fn }, MV.h('img', { src, alt: '' }), MV.h('span', {}, name)),
@@ -304,11 +383,22 @@
         b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
       });
     }
+    function renderChips() {
+      chips.innerHTML = '';
+      const all = MV.samplesForAge();
+      const opts = [['', 'Усі', all.length]].concat(MV.TAGS.map((t) => [t.id, t.name, all.filter((s) => (s.tags || []).includes(t.id)).length]).filter((o) => o[2]));
+      if (MV.userImages.length) opts.push(['moi', 'Мої фото', MV.userImages.length]);
+      if (!opts.some((o) => o[0] === tag)) tag = '';
+      opts.forEach(([id, name, n]) => chips.append(MV.h('button', { type: 'button', class: 'chip', 'aria-pressed': id === tag, onclick: () => { tag = id; render(); } },
+        name, MV.h('span', { class: 'n' }, String(n)))));
+    }
     function render() {
+      renderChips();
       list.innerHTML = '';
-      for (const s of MV.samplesForAge()) list.append(thumb(s.id, MV.sampleURL(s, 'color', 120), s.name,
+      const shown = tag === 'moi' ? [] : MV.orderedSamples().filter((s) => !tag || (s.tags || []).includes(tag));
+      for (const s of shown) list.append(thumb(s.id, MV.sampleURL(s, 'color', 120), s.name,
         () => pick({ kind: 'sample', sample: s, id: s.id, name: s.name })));
-      MV.userImages.forEach((u, i) => list.append(thumb(u.id, u.thumb, u.name || 'Моє фото ' + (MV.userImages.length - i),
+      if (!tag || tag === 'moi') MV.userImages.forEach((u, i) => list.append(thumb(u.id, u.thumb, u.name || 'Моє фото ' + (MV.userImages.length - i),
         () => pickPhoto(u), () => removePhoto(u))));
       list.append(up);
       mark();
@@ -319,8 +409,9 @@
     }
     function removePhoto(u) {
       MV.userImages = MV.userImages.filter((x) => x.id !== u.id);
-      savePhotos();
-      render();
+      deletePhoto(u);
+      if (u.url) URL.revokeObjectURL(u.url);
+      pickers.forEach((p) => p.refresh());
       MV.toast('Фото видалено');
       if (active === u.id) start();
     }
@@ -329,21 +420,28 @@
       if (!file || !/^image\//.test(file.type)) { MV.toast('Це не картинка. Обери файл JPG, PNG або WEBP.'); return; }
       try {
         const raw = await MV.fileToImage(file);
-        const fitted = MV.fit(raw, 1100);
-        const data = fitted.toDataURL('image/jpeg', 0.86);
+        const fitted = MV.fit(raw, 1400);
         const n = MV.userImages.length + 1;
-        const u = { id: 'u' + Date.now(), name: 'Моє фото ' + n, data, thumb: MV.square(raw, 140).toDataURL('image/jpeg', 0.8) };
-        u.image = await MV.loadImage(data);
+        const u = { id: 'u' + Date.now(), name: 'Моє фото ' + n, t: Date.now(), thumb: MV.square(raw, 140).toDataURL('image/jpeg', 0.8) };
+        if (MV.photoDB) {
+          u.blob = await new Promise((res) => fitted.toBlob(res, 'image/jpeg', 0.88));
+          u.url = URL.createObjectURL(u.blob);
+          u.image = await MV.loadImage(u.url);
+        } else {
+          u.data = MV.fit(raw, 1000).toDataURL('image/jpeg', 0.82);
+          u.image = await MV.loadImage(u.data);
+        }
         MV.userImages.unshift(u);
-        if (MV.userImages.length > 8) MV.userImages.pop();
-        savePhotos();
-        render();
+        while (MV.userImages.length > MAX_PHOTOS) { const gone = MV.userImages.pop(); deletePhoto(gone); }
+        await savePhoto(u);
+        tag = '';
+        pickers.forEach((p) => p.refresh());
         pick({ kind: 'photo', image: u.image, id: u.id, name: u.name });
       } catch (e) { MV.toast('Не вдалося відкрити файл. Спробуй іншу картинку.'); }
     }
     function start() {
       const list2 = MV.samplesForAge();
-      const want = MV.cfg().initial[page];
+      const C = MV.cfg(), want = (MV.winter() && C.winter && C.winter[page]) || C.initial[page];
       const s = list2.find((x) => x.id === want) || list2[0];
       pick({ kind: 'sample', sample: s, id: s.id, name: s.name });
     }
@@ -352,7 +450,9 @@
     el.addEventListener('dragleave', () => el.classList.remove('drop'));
     el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('drop'); addFile(e.dataTransfer.files[0]); });
     render();
-    return { el, refresh: render, start };
+    const api = { el, refresh: render, start };
+    pickers.add(api);
+    return api;
   };
 
   /* ---------- Маршрутизація: кожна гра — окрема сторінка #адреса ---------- */

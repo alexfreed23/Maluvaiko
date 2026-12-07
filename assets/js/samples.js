@@ -130,7 +130,7 @@ ${plates.map((p) => `<path d="${plateD(p)} Z" fill="#FF8A3D"/>`).join('')}
   const m2 = mandala({ lobes: 12, star: 10, inner: 6, c: Object.assign(['#2F7F86', '#FFD166', '#7FD3C4', '#EF476F', '#FDF6E3', '#118AB2', '#F4A261', '#E9C46A'], { bg: '#E3F6F1' }) });
 
   MV.samples = [
-    { id: 'cat', name: 'Котик', lv: [1, 2],
+    { id: 'cat', name: 'Котик', lv: [1, 2], tags: ['zviri'],
       art: `<g class="bg"><rect width="400" height="400" fill="#FFE3EC"/><circle cx="50" cy="60" r="14" fill="#FFC8DA"/><circle cx="352" cy="344" r="20" fill="#FFC8DA"/><circle cx="360" cy="70" r="9" fill="#FFC8DA"/><circle cx="40" cy="332" r="10" fill="#FFC8DA"/></g>
 ${G(5)}
 <path d="M112 168 L124 52 L204 128 Z" fill="#FFA94D"/><path d="M288 168 L276 52 L196 128 Z" fill="#FFA94D"/>
@@ -147,7 +147,7 @@ ${G(5)}
 <circle cx="200" cy="322" r="11" fill="#8B5CF6"/>
 </g>`,
       dots: ['M114 150 L124 52 L189 114 Q200 111 211 114 L276 52 L286 150 Q320 186 319 228 Q312 317 200 317 Q88 317 81 228 Q80 186 114 150 Z', E(155, 205, 22, 26), E(245, 205, 22, 26), 'M186 240 L214 240 L200 255 Z'] },
-    { id: 'fish', name: 'Рибка', lv: [1, 2],
+    { id: 'fish', name: 'Рибка', lv: [1, 2], tags: ['zviri'],
       art: `<g class="bg"><rect width="400" height="400" fill="#BDE8FF"/><path d="M0 335 Q100 305 200 335 T400 335 V400 H0 Z" fill="#F7D98B"/></g>
 ${G(5)}
 <path d="M322 338 Q306 312 326 284" fill="none" stroke="#2FC48D" stroke-width="9"/><path d="M352 338 Q368 312 350 292" fill="none" stroke="#2FC48D" stroke-width="9"/>
@@ -163,7 +163,7 @@ ${G(5)}
 <path d="M90 352 L100 330 L110 352 Z" fill="#FF7EB6"/>
 </g>`,
       dots: ['M80 200 Q170 80 272 187 L348 138 Q334 200 348 262 L272 213 Q170 320 80 200 Z', { d: 'M150 132 Q186 66 236 124', open: true }, E(128, 188, 17), { d: 'M195 146 Q207 200 195 254', open: true }] },
-    { id: 'rocket', name: 'Ракета', lv: [1, 3],
+    { id: 'rocket', name: 'Ракета', lv: [1, 3], tags: ['inshe'],
       art: `<g class="bg"><rect width="400" height="400" fill="#2B2F7A"/><circle cx="60" cy="70" r="3" fill="#FFE98A"/><circle cx="120" cy="30" r="2" fill="#FFE98A"/><circle cx="40" cy="190" r="2.5" fill="#FFE98A"/><circle cx="350" cy="200" r="3" fill="#FFE98A"/><circle cx="300" cy="360" r="2" fill="#FFE98A"/><circle cx="370" cy="290" r="2.5" fill="#FFE98A"/><circle cx="140" cy="370" r="2" fill="#FFE98A"/></g>
 ${G(5)}
 <circle cx="322" cy="92" r="34" fill="#8B5CF6"/>
@@ -178,7 +178,7 @@ ${G(5)}
 <path d="M192 222 H208 V290 H192 Z" fill="#FF4F6D"/>
 </g>`,
       dots: ['M200 46 Q262 118 255 198 L302 292 L250 266 L232 266 Q200 372 168 266 L150 266 L98 292 L145 198 Q138 118 200 46 Z', E(200, 168, 30), { d: 'M164.9 105.7 Q200 94 235.1 105.7', open: true }, 'M72 300 L80 316 L97 318 L84 330 L88 347 L72 338 L56 347 L60 330 L47 318 L64 316 Z', E(322, 92, 34)] },
-    { id: 'house', name: 'Будиночок', lv: [1, 2],
+    { id: 'house', name: 'Будиночок', lv: [1, 2], tags: ['inshe'],
       art: `<g class="bg"><rect width="400" height="400" fill="#CFF1FF"/><path d="M0 322 Q200 300 400 322 V400 H0 Z" fill="#8EDB6E"/></g>
 ${G(5)}
 <path d="M40 96 Q36 70 62 72 Q72 50 96 60 Q118 50 126 76 Q148 80 140 98 Z" fill="#FFFFFF"/>
@@ -196,17 +196,18 @@ ${G(5)}
 <circle cx="50" cy="306" r="11" fill="#FF7EB6"/><circle cx="350" cy="308" r="11" fill="#FFC93C"/>
 </g>`,
       dots: ['M78 198 L200 86 L252 134 L252 88 L284 88 L284 163 L322 198 L300 198 L300 335 L100 335 L100 198 Z', { d: 'M176 335 L176 268 Q200 242 224 268 L224 335', open: true }, 'M118 214 L162 214 L162 258 L118 258 Z', 'M238 214 L282 214 L282 258 L238 258 Z', E(330, 70, 30)] },
-    { id: 'butterfly', name: 'Метелик', lv: [2, 4], art: butterflyArt,
+    { id: 'butterfly', name: 'Метелик', lv: [1, 4], tags: ['zviri'], art: butterflyArt,
       dots: [BW.up, BW.low, mirror(BW.up), mirror(BW.low), E(200, 215, 11, 64), E(200, 145, 15), { d: 'M194 132 Q178 96 160 84', open: true }, { d: 'M206 132 Q222 96 240 84', open: true }] },
-    { id: 'owl', name: 'Сова', lv: [2, 4], art: owlArt,
+    { id: 'owl', name: 'Сова', lv: [1, 4], tags: ['zviri'], art: owlArt,
       dots: ['M122 125 L104 52 L168 102 Q200 95 232 102 L296 52 L278 125 Q306 165 304 222 Q300 346 200 346 Q100 346 96 222 Q94 165 122 125 Z',
         { d: 'M100 205 Q72 290 138 342', open: true }, { d: 'M300 205 Q328 290 262 342', open: true }, E(156, 178, 31), E(244, 178, 31), 'M186 208 L214 208 L200 238 Z', E(200, 288, 70, 58)] },
-    { id: 'dino', name: 'Динозавр', lv: [2, 3], art: dinoArt,
+    { id: 'dino', name: 'Динозавр', lv: [1, 3], tags: ['zviri'], art: dinoArt,
       dots: [dinoBody, ...plates.map((p) => ({ d: plateD(p), open: true })), { d: 'M44 248 L38 222 L58 238', open: true }, { d: 'M66 239 L62 214 L80 232', open: true }] },
-    { id: 'castle', name: 'Замок', lv: [2, 4], art: castleArt,
+    { id: 'castle', name: 'Замок', lv: [2, 4], tags: ['inshe'], art: castleArt,
       dots: [castleOutline, { d: 'M178 345 L178 292 Q200 262 222 292 L222 345', open: true }, E(200, 222, 15), { d: 'M100 70 L100 40 L124 47 L100 54', open: true }, { d: 'M200 52 L200 22 L226 29 L200 36', open: true }, { d: 'M300 70 L300 40 L324 47 L300 54', open: true }, 'M190 170 L190 152 Q200 138 210 152 L210 170 Z'] },
-    { id: 'mandala', name: 'Мандала', lv: [3, 4], art: m1.art, dots: m1.dots },
-    { id: 'pattern', name: 'Візерунок', lv: [3, 4], art: m2.art, dots: m2.dots }
+    { id: 'mandala', name: 'Мандала', lv: [3, 4], tags: ['vizerunky'], art: m1.art, dots: m1.dots },
+    { id: 'pattern', name: 'Візерунок', lv: [3, 4], tags: ['vizerunky'], art: m2.art, dots: m2.dots }
   ];
   MV.polyD = polyD; MV.lineD = lineD;
+  MV.art = { INK, f, polyD, lineD, E, mirror, G, quad, rot, petal, mandala };
 })();
