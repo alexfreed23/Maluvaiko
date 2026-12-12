@@ -9,10 +9,10 @@
 
   /* ---------- Вікові режими ---------- */
   MV.AGES = [
-    { id: 'small', label: '3–5', name: 'Малюки', lv: 1 },
-    { id: 'kids', label: '6–12', name: 'Школярі', lv: 2 },
+    { id: 'adult', label: '18+', name: 'Дорослі', lv: 4 },
     { id: 'teen', label: '13–17', name: 'Підлітки', lv: 3 },
-    { id: 'adult', label: '18+', name: 'Дорослі', lv: 4 }
+    { id: 'kids', label: '6–12', name: 'Дитині 6–12', lv: 2 },
+    { id: 'small', label: '3–5', name: 'Малюку 3–5', lv: 1 }
   ];
   /* [мін, макс, за замовчуванням] */
   MV.CFG = {
@@ -30,8 +30,8 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   };
   MV.store = store;
-  let AGE = store.get('mv-age', 'kids');
-  if (!MV.CFG[AGE]) AGE = 'kids';
+  let AGE = store.get('mv-age', 'adult');
+  if (!MV.CFG[AGE]) AGE = 'adult';
   MV.age = () => AGE;
   MV.cfg = () => MV.CFG[AGE];
   MV.lv = () => MV.AGES.find((a) => a.id === AGE).lv;
