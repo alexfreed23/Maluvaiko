@@ -7,12 +7,12 @@
   MV.kidColors = ['#FF4F8B', '#FF8A3D', '#FFC93C', '#2FC48D', '#3DB4FF', '#8B5CF6'];
   MV.svgNS = 'http://www.w3.org/2000/svg';
 
-  /* ---------- Вікові режими ---------- */
+  /* ---------- Рівні складності (внутрішні id лишились від колишніх режимів, щоб не губити збережений вибір) ---------- */
   MV.AGES = [
-    { id: 'adult', label: '18+', name: 'Дорослі', lv: 4 },
-    { id: 'teen', label: '13–17', name: 'Підлітки', lv: 3 },
-    { id: 'kids', label: '6–12', name: 'Дитині 6–12', lv: 2 },
-    { id: 'small', label: '3–5', name: 'Малюку 3–5', lv: 1 }
+    { id: 'small', label: '1', name: 'Легко', lv: 1 },
+    { id: 'kids', label: '2', name: 'Середньо', lv: 2 },
+    { id: 'teen', label: '3', name: 'Складно', lv: 3 },
+    { id: 'adult', label: '4', name: 'Майстер', lv: 4 }
   ];
   /* [мін, макс, за замовчуванням] */
   MV.CFG = {
@@ -36,7 +36,7 @@
   MV.cfg = () => MV.CFG[AGE];
   MV.lv = () => MV.AGES.find((a) => a.id === AGE).lv;
   MV.samplesForAge = () => MV.samples.filter((s) => s.lv[0] <= MV.lv() && MV.lv() <= s.lv[1]);
-  MV.praise = () => ({ small: 'Ура! Ти молодець!', kids: 'Чудово! Завдання виконано!', teen: 'Готово. Круто вийшло!', adult: 'Готово. Гарна робота.' })[AGE];
+  MV.praise = () => 'Готово. Гарна робота.';
 
   /* ---------- DOM ---------- */
   MV.h = function (tag, props, ...kids) {
@@ -459,7 +459,7 @@
   MV.start = function () {
     const app = document.getElementById('app');
     let sections = {};
-    document.body.dataset.age = AGE;
+    document.body.dataset.age = 'adult'; /* одне оформлення для всіх рівнів */
     const ageBtns = document.querySelectorAll('[data-age-set]');
     const markAge = () => ageBtns.forEach((b) => b.setAttribute('aria-pressed', b.dataset.ageSet === AGE));
     ageBtns.forEach((b) => b.addEventListener('click', () => MV.setAge(b.dataset.ageSet)));
@@ -467,12 +467,11 @@
     MV.setAge = (id) => {
       if (!MV.CFG[id] || id === AGE) return;
       AGE = id; store.set('mv-age', id);
-      document.body.dataset.age = id;
       markAge();
       app.innerHTML = ''; sections = {};
       show();
       const a = MV.AGES.find((x) => x.id === id);
-      MV.toast(`Режим «${a.name}» (${a.label}): нові малюнки й складність`);
+      MV.toast(`Складність «${a.name}»: інші малюнки й налаштування`);
     };
     if (MV.updateBadge) MV.updateBadge();
     function show() {
